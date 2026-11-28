@@ -5,8 +5,9 @@
 #  四内核 + 公共分享服务, 一个入口全部搞定:
 #    1) Xray      -> mi1314cat/xray--core        install.sh server
 #                    (xHTTP 四模式 / 上下行分离 / ECH / ML-KEM / ML-DSA)
-#    2) Mihomo    -> mi1314cat/mihomo--core      install.sh server
+#    2) Mihomo    -> mi1314cat/mihomo--core      install.sh (不带参数 = 智能进入)
 #                    (24 种生成器: xhttp+REALITY / anytls / tuic / snell ...)
+#                    已装一侧直接进那侧; 服务端+客户端都装会让你选
 #    3) Sing-box  -> mi1314cat/sing-box-core     install.sh
 #                    (9 协议, 含 AnyTLS+REALITY)
 #    4) Hysteria2 -> mi1314cat/hysteria2-core    hy2-panel.sh
@@ -345,9 +346,12 @@ xray_open()     { run_project "$REPO_XRAY" install.sh server; }
 xray_update()   { run_project "$REPO_XRAY" install.sh server update; }
 xray_status()   { run_project "$REPO_XRAY" install.sh --status; }
 
-mihomo_open()   { run_project "$REPO_MIHOMO" install.sh server; }
+# ★ 这里以前写死 `install.sh server`: 装过客户端的机器从面板永远进不了
+#   客户端, 一点 M 就直奔服务端。install.sh 不带参数时是 smart_entry:
+#   只装一侧 -> 直接进那侧; 两侧都装 -> 问你进服务端还是客户端。
+mihomo_open()   { run_project "$REPO_MIHOMO" install.sh; }
 # M 的 install.sh 进面板前会自己比对版本并更新, 所以"更新"= 再进一次
-mihomo_update() { run_project "$REPO_MIHOMO" install.sh server; }
+mihomo_update() { run_project "$REPO_MIHOMO" install.sh; }
 
 sb_open()       { run_project "$REPO_SB" install.sh; }
 
@@ -927,7 +931,7 @@ mihomo_menu() {
     while true; do
         clear 2>/dev/null || true
         sub_header "Mihomo 管理" "$(pkg_version "$VER_FILE_MIHOMO")" "$MIHOMO_SVC"
-        menu_v "1" "打开面板 (安装 / 进入面板)"
+        menu_v "1" "打开面板 (已装则按侧进入, 两侧都装会询问)"
         menu_v "2" "检查并更新 (重新进入即自动比对版本)"
         menu_v "3" "查看状态"
         menu_v "4" "重启 mihomo"
