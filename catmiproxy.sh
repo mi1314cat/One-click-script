@@ -305,9 +305,14 @@ pkg_version() {
 # ===========================
 remote_urls() {  # <repo> <path>
     local repo="$1" path="$2"
-    printf '%s\n' "https://github.com/${repo}/raw/refs/heads/main/${path}"
-    printf '%s\n' "https://ghproxy.net/https://raw.githubusercontent.com/${repo}/main/${path}"
+    # 顺序按实测重排: github.com/raw 会 302 到 raw.githubusercontent.com,
+    # 后者部分网络直接挂起 —— 之前放第一, 单这一条就能把"进入面板"卡到
+    # 20 秒以上 (原来超时上限是 120 秒)。镜像里 gh-proxy.com / fastly.jsdelivr
+    # 实测 1~3 秒可取到, 排前面; 直连放最后兜底。
+    printf '%s\n' "https://gh-proxy.com/https://raw.githubusercontent.com/${repo}/main/${path}"
     printf '%s\n' "https://fastly.jsdelivr.net/gh/${repo}@main/${path}"
+    printf '%s\n' "https://ghproxy.net/https://raw.githubusercontent.com/${repo}/main/${path}"
+    printf '%s\n' "https://github.com/${repo}/raw/refs/heads/main/${path}"
 }
 
 # 下载并返回临时文件路径 (stdout), 失败返回非 0
@@ -315,7 +320,9 @@ fetch_remote() {  # <repo> <path>
     local repo="$1" path="$2" tmp url
     tmp=$(mktemp /tmp/catmi-remote.XXXXXX) || { print_error "创建临时文件失败"; return 1; }
     while IFS= read -r url; do
-        if curl -fsSL --connect-timeout 6 -m 120 -o "$tmp" "$url" 2>/dev/null \
+        # 20 秒足够拉 40KB 的入口脚本; 之前 120 秒, 一个挂起的源就能让人干等
+        # 两分钟。--connect-timeout 4 让"连不上"快速判死、马上换下一个源。
+        if curl -fsSL --connect-timeout 4 -m 20 -o "$tmp" "$url" 2>/dev/null \
            && [[ -s "$tmp" ]] && [[ "$(head -c 2 "$tmp")" == "#!" ]]; then
             printf '%s' "$tmp"
             return 0
